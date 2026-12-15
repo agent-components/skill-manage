@@ -8,6 +8,7 @@
     "dev:web": "pnpm --filter @skill-manage/web dev",
     "dev:server": "pnpm --filter @skill-manage/server dev",
     "build": "pnpm --filter @skill-manage/shared build && pnpm --filter @skill-manage/prisma build && pnpm --filter @skill-manage/server build && pnpm --filter @skill-manage/web build",
+    "build:dist": "node scripts/build.mjs",
     "typecheck": "pnpm --filter @skill-manage/shared build && pnpm --filter @skill-manage/prisma build && pnpm -r typecheck",
     "lint": "pnpm typecheck",
     "lint:fix": "prettier --write \"apps/web/src/**/*.{ts,tsx}\"",
