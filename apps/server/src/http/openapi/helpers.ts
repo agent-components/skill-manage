@@ -1,9 +1,10 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { AuthUser } from "@skill-manage/shared";
-import { getCurrentUser } from "../../modules/auth/auth.service.js";
+import { extractBearerToken, getCurrentUser } from "../../modules/auth/auth.service.js";
+import { noteApiTokenUse, resolvePatActor } from "../../modules/tokens/token.service.js";
 import { isAppError, SkillError } from "../../shared/errors.js";
 
-/** 宿主调用的接口对外开放 CORS。 */
+/** 对外 REST 接口的 CORS。 */
 export const CORS_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, PUT, PATCH, POST, DELETE, OPTIONS",
@@ -18,17 +19,31 @@ export function openApiError(reply: FastifyReply, message: string, status = 400)
     .send({ message });
 }
 
-/** 解析当前登录用户，未登录时直接回 401 并返回 null。 */
+/**
+ * 解析 OpenAPI 调用方。
+ * 登录会话可用全部接口；个人访问令牌只能调用已授权的操作。
+ */
 export async function requireOpenApiUser(
   req: FastifyRequest,
-  reply: FastifyReply
+  reply: FastifyReply,
+  operation: string
 ): Promise<AuthUser | null> {
   const user = await getCurrentUser({ headers: req.headers });
-  if (!user) {
+  if (user) return user;
+
+  const header = req.headers.authorization;
+  const secret = extractBearerToken(Array.isArray(header) ? header[0] : header);
+  const pat = secret ? await resolvePatActor(secret) : null;
+  if (!pat) {
     openApiError(reply, "未登录", 401);
     return null;
   }
-  return user;
+  if (!pat.permissions.includes(operation)) {
+    openApiError(reply, "缺少操作权限", 403);
+    return null;
+  }
+  if (secret) noteApiTokenUse(secret);
+  return pat.user;
 }
 
 /** 把业务错误转成 { message } + 状态码；未知错误继续向上抛。 */

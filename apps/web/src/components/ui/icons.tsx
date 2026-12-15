@@ -30,6 +30,40 @@ export function SkillSquareMark() {
   );
 }
 
+export function DocsMark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path
+        d="M3.25 2.25h6.2l3.3 3.3v8.2a1 1 0 0 1-1 1h-8.5a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1Z"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9.25 2.4V5.5h3.15M5.1 8.15h5.8M5.1 10.55h4.2"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function TokenMark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path
+        d="M9.2 1.75a3.15 3.15 0 0 0-2.2 5.4L2.4 11.75v1.85h1.85l.7-.7V11.4h1.5l.7-.7V9.2l1.1-1.1a3.15 3.15 0 0 0 4.35-4.35 3.15 3.15 0 0 0-3.4-2Z"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinejoin="round"
+      />
+      <circle cx="10.35" cy="4.65" r="0.85" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function SkillMark() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none">

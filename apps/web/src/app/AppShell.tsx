@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   AppProvider,
@@ -11,26 +11,19 @@ import {
 } from "listpage-components";
 import { logoutRequest, type ClientUser } from "@/services";
 import { usePersistedProTheme } from "@/hooks";
-import { McpConnectFloat, SkillMark, SkillSetMark, SkillSquareMark, SkillsLogo } from "@/components/ui";
-import { isEmbeddedFrame } from "@/utils";
+import { DocsMark, McpConnectFloat, SkillMark, SkillSetMark, SkillSquareMark, SkillsLogo, TokenMark } from "@/components/ui";
 import { AuthGuard } from "@/app";
-import { HARNESS_MENUS } from "@skill-manage/shared";
 import "@/styles/listpage-components.css";
 
 setupZhCNLocale();
 
-const MENU_ICONS: Record<string, React.ReactNode> = {
-  "skill-sets": <SkillSetMark />,
-  skills: <SkillMark />,
-  "skill-square": <SkillSquareMark />,
-};
-
-const MENU: LayoutMenuNode[] = HARNESS_MENUS.filter((item) => item.path).map((item) => ({
-  key: item.key,
-  label: item.label,
-  icon: MENU_ICONS[item.key],
-  href: item.path,
-}));
+const MENU: LayoutMenuNode[] = [
+  { key: "skill-sets", label: "专家列表", icon: <SkillSetMark />, href: "/skill-sets" },
+  { key: "skills", label: "技能列表", icon: <SkillMark />, href: "/skills" },
+  { key: "skill-square", label: "技能广场", icon: <SkillSquareMark />, href: "/skill-square" },
+  { key: "docs", label: "接口文档", icon: <DocsMark />, href: "/docs" },
+  { key: "tokens", label: "访问令牌", icon: <TokenMark />, href: "/tokens" },
+];
 
 /** 合并为单一 section，避免 leaf→section 归一化后的 16px 段间距 */
 const MENU_SECTIONS: LayoutMenuSection[] = [
@@ -156,23 +149,14 @@ function ShellInner({ children, user }: { children: React.ReactNode; user: Clien
   );
 }
 
-function subscribeEmbedded() {
-  return () => {};
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const embedded = useSyncExternalStore(subscribeEmbedded, isEmbeddedFrame, () => false);
   const [user, setUser] = useState<ClientUser | null>(null);
   const onUser = useCallback((u: ClientUser | null) => setUser(u), []);
 
   return (
     <div className="app-frame">
       <AuthGuard onUser={onUser}>
-        {embedded ? (
-          <div className="app-embed">{children}</div>
-        ) : (
-          <ShellInner user={user}>{children}</ShellInner>
-        )}
+        <ShellInner user={user}>{children}</ShellInner>
       </AuthGuard>
     </div>
   );

@@ -1,20 +1,9 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { config } from "../config/env.js";
-import { getCurrentUser } from "../modules/auth/auth.service.js";
+import { publicOrigin } from "../http/docs.routes.js";
+import { extractBearerToken, getCurrentUser } from "../modules/auth/auth.service.js";
+import { noteApiTokenUse, resolvePatActor } from "../modules/tokens/token.service.js";
 import { createMcpServer } from "./server.js";
-
-/** 下载短链拼接用的对外根地址：优先 APP_BASE_URL，否则按请求推导。 */
-function resolveBaseUrl(req: FastifyRequest) {
-  const configured = config.appBaseUrl.trim();
-  if (configured) return configured.replace(/\/+$/, "");
-  const forwardedProto = req.headers["x-forwarded-proto"];
-  const proto =
-    (typeof forwardedProto === "string" ? forwardedProto.split(",")[0]?.trim() : "") ||
-    req.protocol;
-  const host = req.headers.host ?? `localhost:${config.port}`;
-  return `${proto}://${host}`;
-}
 
 function jsonRpcError(reply: FastifyReply, status: number, message: string) {
   return reply
@@ -25,14 +14,24 @@ function jsonRpcError(reply: FastifyReply, status: number, message: string) {
 
 /**
  * Streamable HTTP MCP 端点：无状态，每个请求新建 server + transport。
- * 鉴权沿用登录会话：Authorization: Bearer <token>。
+ * 登录会话可使用全部工具；个人访问令牌只暴露已授权的工具。
  */
 export function registerMcpRoutes(app: FastifyInstance) {
   app.post("/mcp", async (req, reply) => {
     const user = await getCurrentUser({ headers: req.headers });
-    if (!user) return jsonRpcError(reply, 401, "未登录，请携带 Authorization: Bearer <token>");
+    const header = req.headers.authorization;
+    const secret = extractBearerToken(Array.isArray(header) ? header[0] : header);
+    const pat = user || !secret ? null : await resolvePatActor(secret);
+    if (!user && !pat) {
+      return jsonRpcError(reply, 401, "未登录，请携带 Authorization: Bearer <token>");
+    }
+    if (pat && secret) noteApiTokenUse(secret);
 
-    const server = createMcpServer({ user, baseUrl: resolveBaseUrl(req) });
+    const server = createMcpServer({
+      user: user ?? pat!.user,
+      baseUrl: publicOrigin(req),
+      permissions: user ? null : pat!.permissions,
+    });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

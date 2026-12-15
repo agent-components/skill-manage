@@ -23,10 +23,10 @@ import {
   skillSetIdsFrom,
 } from "./helpers.js";
 
-/** 技能相关的 REST 兼容接口，供 Harness Admin 调用。 */
+/** 技能 REST 接口。控制台走 tRPC，这里给 OpenAPI 与外部客户端。 */
 export function registerSkillRoutes(app: FastifyInstance) {
   app.get("/api/openapi/skills", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "list_skills");
     if (!user) return reply;
     const q = queryOf(req);
     const slugs = (q.skillSet ?? "")
@@ -46,7 +46,7 @@ export function registerSkillRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skills/icons", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "list_skills");
     if (!user) return reply;
     const q = queryOf(req);
     const list = await listSkillIcons(user.id, (q.ids ?? "").split(","));
@@ -54,7 +54,7 @@ export function registerSkillRoutes(app: FastifyInstance) {
   });
 
   app.post("/api/openapi/skills", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "upload_skill");
     if (!user) return reply;
 
     try {
@@ -118,7 +118,7 @@ export function registerSkillRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skills/:id", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "read_skill");
     if (!user) return reply;
     const { id } = paramsOf<{ id: string }>(req);
     const q = queryOf(req);
@@ -133,7 +133,7 @@ export function registerSkillRoutes(app: FastifyInstance) {
   });
 
   app.put("/api/openapi/skills/:id", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "update_skill");
     if (!user) return reply;
     const { id } = paramsOf<{ id: string }>(req);
     try {
@@ -146,7 +146,7 @@ export function registerSkillRoutes(app: FastifyInstance) {
   });
 
   app.delete("/api/openapi/skills/:id", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "delete_skill");
     if (!user) return reply;
     const { id } = paramsOf<{ id: string }>(req);
     try {
@@ -159,7 +159,7 @@ export function registerSkillRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skills/:id/detail", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "get_skill");
     if (!user) return reply;
     const { id } = paramsOf<{ id: string }>(req);
     try {
@@ -171,7 +171,7 @@ export function registerSkillRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skills/:id/versions/files", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "list_skill_files");
     if (!user) return reply;
     const { id } = paramsOf<{ id: string }>(req);
     try {
@@ -183,7 +183,7 @@ export function registerSkillRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skills/:id/versions/files/content", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "read_skill");
     if (!user) return reply;
     const { id } = paramsOf<{ id: string }>(req);
     const q = queryOf(req);
@@ -198,7 +198,7 @@ export function registerSkillRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skills/:id/versions/download", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "download_skill");
     if (!user) return reply;
     const { id } = paramsOf<{ id: string }>(req);
     const q = queryOf(req);

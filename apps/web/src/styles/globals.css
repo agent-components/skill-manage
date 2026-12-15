@@ -77,31 +77,3 @@ body:has(.ant-modal-wrap:not([style*="display: none"])) .ant-dropdown {
   display: flex;
   flex-direction: column;
 }
-
-/* iframe 嵌入：首屏脚本打上 data-embed 后立刻藏掉外壳，避免水合前闪出侧栏 */
-html[data-embed="1"],
-html[data-embed="1"] body {
-  min-height: 100%;
-  background: transparent;
-}
-
-html[data-embed="1"] .app-frame {
-  min-height: 0;
-}
-
-html[data-embed="1"] .pro-sider,
-html[data-embed="1"] .pro-layout-tabs-nav {
-  display: none !important;
-}
-
-.app-embed {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
-
-html[data-embed="1"] .app-embed,
-html[data-embed="1"] .pro-layout-content {
-  box-sizing: border-box;
-  padding: var(--spacing-lg) !important;
-}

@@ -44,7 +44,6 @@ packages/shared/src
 ├── types.ts        前后端共用的数据结构（AuthUser、列表项、详情等）
 ├── constants.ts    本地存储键等常量
 ├── icon.ts         图标规范化与体积校验
-├── harness/        宿主契约：菜单
 └── skill/          技能相关规则：frontmatter 解析、slug、版本号比较
 ```
 
@@ -55,14 +54,14 @@ apps/server/src
 ├── config/env.ts          环境变量集中读取
 ├── infra/                 基础设施：prisma.ts、storage.ts（S3/MinIO）
 ├── modules/               领域逻辑，一个领域一个目录
-│   ├── auth/              登录会话、宿主 SSO
+│   ├── auth/              登录会话
 │   ├── skills/            技能 CRUD、版本、上传包解析
 │   ├── skill-sets/        技能集 CRUD 与成员管理
-│   ├── skill-square/      技能广场（上游 SkillHub）对接
-│   └── harness/           宿主拉取的菜单与工具清单
+│   └── skill-square/      技能广场（上游 SkillHub）对接
 ├── trpc/                  tRPC 上下文、根路由、各资源 router
-├── http/                  REST 兼容层（宿主调用）
-└── shared/                服务端内部共用：错误类型、分页、上传错误映射
+├── http/                  REST、OpenAPI 文档
+├── mcp/                   Streamable HTTP MCP
+└── shared/                服务端内部共用：工具定义、错误类型、分页
 ```
 
 分层约定：
@@ -95,16 +94,22 @@ apps/web/src
 └── styles/                全局样式
 ```
 
-### REST 兼容层
+### OpenAPI、MCP 与文档
 
-Harness Admin 宿主仍按 REST 调用，`apps/server/src/http/` 保留
-`/api/openapi/*` 与 `/api/harness/*`：
+工具清单定义在 `apps/server/src/shared/tool-definitions.ts`，OpenAPI 与 MCP 共用。
 
-- `GET /api/harness/menus`、`GET /api/harness/tools`
-- `/api/openapi/skills*`、`/api/openapi/skill-sets*`、`/api/openapi/skill-square*`
+- 文档（公开、无需登录）：
+  - `GET /api/openapi.json` OpenAPI 3.1
+  - `GET /api/mcp.json` MCP 工具清单
+  - `GET /api/llm.txt` 给模型看的入口说明
+  - 控制台页面：`/docs`
+- REST（需 Bearer，路径与工具清单一致）：
+  - `/api/openapi/skills*`、`/api/openapi/skill-sets*`、`/api/openapi/skill-square*`
+- MCP：`POST /mcp`（Streamable HTTP，无状态，始终挂载）
 
-每个资源一个 `*.routes.ts` 文件，公共部分在 `http/openapi/helpers.ts`。
-Web 应用本身不再使用这些 REST 接口。
+登录后在用户菜单点「接入 MCP」，复制带 Bearer 的配置。下载技能时 MCP 只返回临时地址 `GET /api/d/{token}`，OpenAPI 的下载接口直接返回 zip。对外地址按请求的 `Host` / `X-Forwarded-*` 推导。
+
+Web 应用本身走 tRPC，不调用这些 REST 接口。
 
 ## 开发
 
@@ -115,7 +120,7 @@ pnpm db:push       # 同步数据库结构
 pnpm dev           # 并行启动 server(3001) 与 web(5173)
 ```
 
-Web 开发服务器把 `/trpc` 与 `/api` 代理到 `http://localhost:3001`
+Web 开发服务器把 `/trpc`、`/api` 与 `/mcp` 代理到 `http://localhost:3001`
 （可用 `VITE_API_TARGET` 覆盖）。
 
 ### 构建与检查
@@ -127,4 +132,4 @@ pnpm typecheck   # 全 workspace 类型检查
 
 ## 环境变量
 
-见 `.env.example`：`DATABASE_URL`、`MINIO_*`（对象存储）、`HARNESS_ORIGIN`（宿主 SSO 源）等。
+见 `.env.example`：`DATABASE_URL`、`MINIO_*`（对象存储）、`DOWNLOAD_LINK_TTL_SECONDS` 等。

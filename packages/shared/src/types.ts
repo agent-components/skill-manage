@@ -146,11 +146,3 @@ export type SquareCategory = {
   key: string;
   name: string;
 };
-
-/** 宿主拉取的公开菜单 */
-export type HarnessMenuItem = {
-  key: string;
-  label: string;
-  path?: string;
-  children?: HarnessMenuItem[];
-};

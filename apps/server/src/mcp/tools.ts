@@ -1,24 +1,41 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { AuthUser } from "@skill-manage/shared";
-import { listSkillSets } from "../modules/skill-sets/skill-set.service.js";
 import {
+  createSkillSet,
+  deleteSkillSet,
+  listSkillSets,
+  updateSkillSet,
+} from "../modules/skill-sets/skill-set.service.js";
+import {
+  deleteSkill,
   listSkillVersionFiles,
   listSkills,
   readSkillFile,
+  resolveSkillIdsBySlug,
   resolveSkillRef,
   resolveSkillVersionForDownload,
+  updateSkill,
+  uploadSkillPackage,
+  zipBufferFromBase64,
 } from "../modules/skills/skill.service.js";
 import {
   createSkillDownloadLink,
   downloadLinkTtlMs,
 } from "../modules/skills/download-link.service.js";
+import { mcpDownloadDescription } from "./document.js";
 import {
+  createSkillSetTool,
+  deleteSkillSetTool,
+  deleteSkillTool,
   downloadSkillTool,
   listSkillFilesTool,
   listSkillsTool,
   listSkillSetsTool,
   readSkillTool,
+  updateSkillSetTool,
+  updateSkillTool,
+  uploadSkillTool,
 } from "../shared/tool-definitions.js";
 import { isAppError } from "../shared/errors.js";
 
@@ -26,6 +43,8 @@ export type McpRequestContext = {
   user: AuthUser;
   /** 拼接下载绝对链接用，如 https://example.com */
   baseUrl: string;
+  /** null 表示登录会话；访问令牌只暴露已授权的工具。 */
+  permissions: readonly string[] | null;
 };
 
 function textResult(data: unknown): CallToolResult {
@@ -57,9 +76,18 @@ function splitSlugs(raw: string | undefined) {
     .filter(Boolean);
 }
 
+function definedBody(input: object) {
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
+}
+
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
+const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const;
 
 export function registerSkillTools(server: McpServer, ctx: McpRequestContext) {
+  const allow = (name: string) => !ctx.permissions || ctx.permissions.includes(name);
+
+  if (allow(listSkillsTool.name))
   server.registerTool(
     listSkillsTool.name,
     {
@@ -82,6 +110,7 @@ export function registerSkillTools(server: McpServer, ctx: McpRequestContext) {
     }
   );
 
+  if (allow(listSkillSetsTool.name))
   server.registerTool(
     listSkillSetsTool.name,
     {
@@ -99,6 +128,7 @@ export function registerSkillTools(server: McpServer, ctx: McpRequestContext) {
     }
   );
 
+  if (allow(readSkillTool.name))
   server.registerTool(
     readSkillTool.name,
     {
@@ -118,6 +148,7 @@ export function registerSkillTools(server: McpServer, ctx: McpRequestContext) {
     }
   );
 
+  if (allow(listSkillFilesTool.name))
   server.registerTool(
     listSkillFilesTool.name,
     {
@@ -136,11 +167,12 @@ export function registerSkillTools(server: McpServer, ctx: McpRequestContext) {
     }
   );
 
+  if (allow(downloadSkillTool.name))
   server.registerTool(
     downloadSkillTool.name,
     {
       title: downloadSkillTool.title,
-      description: downloadSkillTool.description,
+      description: mcpDownloadDescription(),
       inputSchema: downloadSkillTool.params,
       annotations: READ_ONLY,
     },
@@ -166,6 +198,131 @@ export function registerSkillTools(server: McpServer, ctx: McpRequestContext) {
           ttlSeconds: Math.round(downloadLinkTtlMs() / 1000),
           note: "短链无需鉴权，过期自动失效，请自行下载并解压。",
         });
+      } catch (error) {
+        return toolCatch(error);
+      }
+    }
+  );
+
+  if (allow(createSkillSetTool.name))
+  server.registerTool(
+    createSkillSetTool.name,
+    {
+      title: createSkillSetTool.title,
+      description: createSkillSetTool.description,
+      inputSchema: createSkillSetTool.params,
+      annotations: WRITE,
+    },
+    async (input) => {
+      try {
+        return textResult(await createSkillSet(ctx.user.id, definedBody(input)));
+      } catch (error) {
+        return toolCatch(error);
+      }
+    }
+  );
+
+  if (allow(updateSkillSetTool.name))
+  server.registerTool(
+    updateSkillSetTool.name,
+    {
+      title: updateSkillSetTool.title,
+      description: updateSkillSetTool.description,
+      inputSchema: updateSkillSetTool.params,
+      annotations: WRITE,
+    },
+    async ({ id, skillSlugs, ...rest }) => {
+      try {
+        const body = definedBody(rest);
+        if (skillSlugs !== undefined) {
+          body.skillIds = await resolveSkillIdsBySlug(ctx.user.id, skillSlugs);
+        }
+        return textResult(await updateSkillSet(ctx.user.id, id, body));
+      } catch (error) {
+        return toolCatch(error);
+      }
+    }
+  );
+
+  if (allow(deleteSkillSetTool.name))
+  server.registerTool(
+    deleteSkillSetTool.name,
+    {
+      title: deleteSkillSetTool.title,
+      description: deleteSkillSetTool.description,
+      inputSchema: deleteSkillSetTool.params,
+      annotations: DESTRUCTIVE,
+    },
+    async ({ id }) => {
+      try {
+        await deleteSkillSet(ctx.user.id, id);
+        return textResult({ ok: true });
+      } catch (error) {
+        return toolCatch(error);
+      }
+    }
+  );
+
+  if (allow(uploadSkillTool.name))
+  server.registerTool(
+    uploadSkillTool.name,
+    {
+      title: uploadSkillTool.title,
+      description: uploadSkillTool.description,
+      inputSchema: uploadSkillTool.params,
+      annotations: WRITE,
+    },
+    async ({ filename, zipBase64, skillSetIds }) => {
+      try {
+        const zipBuffer = zipBufferFromBase64(zipBase64);
+        if (!zipBuffer) return toolError("无效的 zipBase64");
+        return textResult(
+          await uploadSkillPackage(ctx.user.id, {
+            zipBuffer,
+            filename,
+            skillSetIds,
+            matchFilename: true,
+          })
+        );
+      } catch (error) {
+        return toolCatch(error);
+      }
+    }
+  );
+
+  if (allow(updateSkillTool.name))
+  server.registerTool(
+    updateSkillTool.name,
+    {
+      title: updateSkillTool.title,
+      description: updateSkillTool.description,
+      inputSchema: updateSkillTool.params,
+      annotations: WRITE,
+    },
+    async ({ skill, ...rest }) => {
+      try {
+        const target = await resolveSkillRef(ctx.user.id, skill);
+        return textResult(await updateSkill(ctx.user.id, target.id, definedBody(rest)));
+      } catch (error) {
+        return toolCatch(error);
+      }
+    }
+  );
+
+  if (allow(deleteSkillTool.name))
+  server.registerTool(
+    deleteSkillTool.name,
+    {
+      title: deleteSkillTool.title,
+      description: deleteSkillTool.description,
+      inputSchema: deleteSkillTool.params,
+      annotations: DESTRUCTIVE,
+    },
+    async ({ skill }) => {
+      try {
+        const target = await resolveSkillRef(ctx.user.id, skill);
+        await deleteSkill(ctx.user.id, target.id);
+        return textResult({ ok: true });
       } catch (error) {
         return toolCatch(error);
       }

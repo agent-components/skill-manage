@@ -52,6 +52,7 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   User: 'User',
+  ApiToken: 'ApiToken',
   SkillSet: 'SkillSet',
   Skill: 'Skill',
   SkillSetSkill: 'SkillSetSkill',
@@ -92,6 +93,21 @@ export const UserScalarFieldEnum = {
 } as const
 
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
+
+
+export const ApiTokenScalarFieldEnum = {
+  id: 'id',
+  account: 'account',
+  name: 'name',
+  token: 'token',
+  tokenHash: 'tokenHash',
+  prefix: 'prefix',
+  permissions: 'permissions',
+  lastUsedAt: 'lastUsedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type ApiTokenScalarFieldEnum = (typeof ApiTokenScalarFieldEnum)[keyof typeof ApiTokenScalarFieldEnum]
 
 
 export const SkillSetScalarFieldEnum = {

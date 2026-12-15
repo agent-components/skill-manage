@@ -3,6 +3,7 @@ import { authRouter } from "./routers/auth.js";
 import { skillRouter } from "./routers/skill.js";
 import { skillSetRouter } from "./routers/skill-set.js";
 import { skillSquareRouter } from "./routers/skill-square.js";
+import { tokenRouter } from "./routers/tokens.js";
 
 export { createContext } from "./trpc.js";
 
@@ -14,6 +15,7 @@ export const appRouter = router({
   skill: skillRouter,
   skillSet: skillSetRouter,
   skillSquare: skillSquareRouter,
+  tokens: tokenRouter,
 });
 
 export type AppRouter = typeof appRouter;

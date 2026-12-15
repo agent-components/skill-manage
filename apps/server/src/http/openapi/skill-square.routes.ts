@@ -17,10 +17,10 @@ import {
   skillSetIdsFrom,
 } from "./helpers.js";
 
-/** 技能广场相关的 REST 兼容接口，供 Harness Admin 调用。 */
+/** 技能广场 REST 接口。控制台走 tRPC，这里给 OpenAPI 与外部客户端。 */
 export function registerSkillSquareRoutes(app: FastifyInstance) {
   app.get("/api/openapi/skill-square", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "list_square_skills");
     if (!user) return reply;
     const q = queryOf(req);
     try {
@@ -41,7 +41,7 @@ export function registerSkillSquareRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skill-square/categories", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "list_square_categories");
     if (!user) return reply;
     try {
       return reply.headers(CORS_HEADERS).send(await listSquareCategories(user.id));
@@ -51,7 +51,7 @@ export function registerSkillSquareRoutes(app: FastifyInstance) {
   });
 
   app.post("/api/openapi/skill-square/imports", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "import_square_skill");
     if (!user) return reply;
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
@@ -65,7 +65,7 @@ export function registerSkillSquareRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skill-square/:slug", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "get_square_skill");
     if (!user) return reply;
     const { slug } = paramsOf<{ slug: string }>(req);
     try {
@@ -78,7 +78,7 @@ export function registerSkillSquareRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skill-square/:slug/files", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "list_square_files");
     if (!user) return reply;
     const { slug } = paramsOf<{ slug: string }>(req);
     try {
@@ -91,7 +91,7 @@ export function registerSkillSquareRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/openapi/skill-square/:slug/files/content", async (req, reply) => {
-    const user = await requireOpenApiUser(req, reply);
+    const user = await requireOpenApiUser(req, reply, "read_square_file");
     if (!user) return reply;
     const { slug } = paramsOf<{ slug: string }>(req);
     const q = queryOf(req);

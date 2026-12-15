@@ -581,16 +581,33 @@ export async function downloadSkillVersion(
   };
 }
 
-/** 按 ID 或 slug 定位当前账号的技能。 */
-export async function resolveSkillRef(ownerId: string, ref: string) {
-  const value = ref.trim();
-  if (!value) throw new SkillError("缺少技能标识");
+/** 按 slug 定位当前账号的技能。 */
+export async function resolveSkillRef(ownerId: string, slug: string) {
+  const value = slug.trim();
+  if (!value) throw new SkillError("缺少技能 slug");
   const skill = await prisma.skill.findFirst({
-    where: { ownerId, OR: [{ id: value }, { slug: value }] },
+    where: { ownerId, slug: value },
     select: { id: true, slug: true, displayName: true },
   });
   if (!skill) throw new SkillError("技能不存在", 404);
   return skill;
+}
+
+/** 按 slug 解析技能主键。顺序与入参一致，缺任何一个即失败。 */
+export async function resolveSkillIdsBySlug(ownerId: string, slugs: string[]) {
+  const unique = [...new Set(slugs.map((item) => item.trim()).filter(Boolean))];
+  if (unique.length === 0) return [];
+  const rows = await prisma.skill.findMany({
+    where: { ownerId, slug: { in: unique } },
+    select: { id: true, slug: true },
+  });
+  if (rows.length !== unique.length) {
+    const found = new Set(rows.map((row) => row.slug));
+    const missing = unique.filter((item) => !found.has(item));
+    throw new SkillError(`技能不存在: ${missing.join(", ")}`, 404);
+  }
+  const bySlug = new Map(rows.map((row) => [row.slug, row.id]));
+  return unique.map((item) => bySlug.get(item) ?? "");
 }
 
 /** 取技能指定版本（缺省为最新版），供 MCP 下载短链使用。 */

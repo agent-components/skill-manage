@@ -28,6 +28,12 @@ const SkillSquareDetailPage = lazy(() =>
     default: m.SkillSquareDetailPage,
   }))
 );
+const ApiDocsPage = lazy(() =>
+  import("@/pages/docs/ApiDocsPage").then((m) => ({ default: m.ApiDocsPage }))
+);
+const TokensPage = lazy(() =>
+  import("@/pages/tokens/TokensPage").then((m) => ({ default: m.TokensPage }))
+);
 
 function PageLoader() {
   return (
@@ -108,6 +114,22 @@ export function App() {
                   element={
                     <Suspense fallback={<PageLoader />}>
                       <SkillSquareDetailPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/docs"
+                  element={
+                    <Suspense fallback={<PageLoader />}>
+                      <ApiDocsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/tokens"
+                  element={
+                    <Suspense fallback={<PageLoader />}>
+                      <TokensPage />
                     </Suspense>
                   }
                 />
