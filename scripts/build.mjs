@@ -47,6 +47,14 @@ await cp(resolve(root, "apps/web/dist"), resolve(output, "public"), {
   recursive: true,
 });
 
+// shared 的 package.json 必须带上自己的运行期依赖：镜像里只跑
+// `pnpm install --prod --frozen-lockfile`，若这里不声明，gray-matter /
+// slugify 不会被装进 node_modules，服务启动即
+// ERR_MODULE_NOT_FOUND: Cannot find package 'gray-matter'。
+const sharedPkg = JSON.parse(
+  await readFile(resolve(root, "packages/shared/package.json"), "utf8")
+);
+
 const sharedOut = resolve(output, "packages/shared");
 await mkdir(sharedOut, { recursive: true });
 await cp(resolve(root, "packages/shared/dist"), resolve(sharedOut, "dist"), {
@@ -66,6 +74,7 @@ await writeFile(
           default: "./dist/index.js",
         },
       },
+      dependencies: sharedPkg.dependencies ?? {},
     },
     null,
     2
